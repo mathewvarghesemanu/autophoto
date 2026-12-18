@@ -1,0 +1,94 @@
+# autophoto configuration. Copy to ~/.config/autophoto/config.yaml
+# (or pass --config PATH / set AUTOPHOTO_CONFIG).
+
+# Directories scanned recursively for photographs. Originals are only ever read.
+sources:
+  - ~/Pictures/Camera Import
+  # - /Volumes/Untitled/DCIM        # SD card: picked up whenever it is mounted
+
+# Output root: "Images Edited" and "Images Rejected" are created inside it.
+# (Alternatively set edited_dir and rejected_dir explicitly.)
+output_root: ~/Pictures/autophoto
+
+# Journal (SQLite), lock file and launchd logs.
+state_dir: ~/Library/Application Support/autophoto
+log_file: ~/Library/Logs/autophoto.log
+
+preserve_gps: true          # false strips GPS from outputs
+jpeg_quality: 95
+jpeg_sources: convert       # convert: re-encode camera JPEGs (no RAW twin) to sRGB q95 | ignore
+
+workers: 3                  # parallel RawTherapee processes; throughput saturates at ~4 on M1 Max
+settle_seconds: 15          # a file must be untouched this long before it counts as fully copied
+reconcile_interval_seconds: 600   # full rescan in watch mode, independent of file events
+max_attempts: 5             # per photograph, before it is marked failed
+retry_backoff_seconds: 60   # doubles after each failed attempt
+min_free_space_mb: 1024     # below this on the output volume, work is deferred (no attempt used)
+
+engine:
+  # Found on PATH or in /Applications by default.
+  # rawtherapee_cli: /Applications/RawTherapee.app/Contents/MacOS/rawtherapee-cli
+  white_balance: camera     # camera (as shot) | auto (RawTherapee temperature correlation)
+  exposure: match_camera    # match_camera (auto-matched tone curve) | auto_levels | none
+  noise_reduction: auto     # auto (scaled by ISO) | off
+  lens_correction: true     # lensfun auto-detection: distortion + vignetting; raw CA correction
+  sharpening: true          # capture sharpening, automatic radius/contrast
+  shadows_highlights: true  # mild shadow lift / highlight compression
+  extra_profiles: []        # your own partial .pp3 files, applied last (override anything above)
+  timeout_seconds: 600
+
+# ---- Phase 2: culling (runs before development) --------------------------------
+# Rejected photographs are copied unmodified, in their original format, to
+# "Images Rejected" with a <name>.xmp sidecar (Rating -1, reasons). Originals are
+# never touched. When any measurement is missing or uncertain, the photo is kept.
+quality:
+  enabled: true
+  strictness: conservative  # conservative | balanced | aggressive (see README table)
+  face_analysis: true       # YuNet detector + MediaPipe blendshapes; if unavailable, sharpness rules are skipped
+  # models_dir: ~/Library/Application Support/autophoto/models   # default: <state_dir>/models
+  download_models: true     # fetch the two pinned models (~4 MB, SHA-256 verified) on first use
+  workers: 4                # parallel assessment threads
+
+  reject_exact_duplicates: true   # byte-identical file, or same camera serial + shutter count + timestamp
+  reject_near_duplicates: false   # bursts / near-duplicates: ranked always, rejected only if true
+  keep_per_group: 1               # with near-duplicate rejection: how many of each group to keep
+  burst_gap_seconds: 2            # consecutive frames this close in time ...
+  burst_phash_max: 14             # ... and this similar (pHash Hamming, 0-64) form a burst
+  near_duplicate_window_seconds: 60
+  near_duplicate_phash_max: 6     # near-identical compositions within the window
+
+  # Calibrate without code changes: override any threshold per strictness.
+  # `autophoto assess <folder>` and `autophoto evaluate labels.csv` show the effect.
+  thresholds: {}
+  #  conservative:
+  #    blur_peak_max: 0.0012       # half-size detail below this ...
+  #    blur_full_max: 0.0030       # ... and full-res detail below this -> out_of_focus
+  #    long_exposure_s: 0.5        # at or above: blur may be intentional, never rejected for sharpness
+  #    sharp_face_eye_min: 0.008   # a face with eye detail above this protects the frame
+  #    black_frame_ev: 10.5        # brightest 0.01 % this many EV below clipping -> black frame
+  #    blown_clipped_min: 0.75     # fraction of clipped raw pixels -> blown out
+  #  balanced:
+  #    missed_focus: true
+
+# ---- Phase 3: learned enhancement (RAW files only) -----------------------------
+# RawTherapee renders a neutral 16-bit image (WB, demosaic, lens/CA, ISO-scaled NR,
+# capture sharpening; no tone matching), then an image-adaptive 3D LUT trained on
+# MIT-Adobe FiveK (Expert C) sets tone and colour. Needs: uv sync --extra neural.
+# Any failure or safeguard violation -> the traditional development above.
+# Changing model/profile never reprocesses old photos: use `reprocess --outdated`.
+enhancement:
+  enabled: true
+  model: lut3d_fivek_srgb
+  profile: natural          # natural | subtle | deep | baseline (or your own, below)
+  device: auto              # auto (Apple GPU via MPS when available) | mps | cpu
+  max_concurrent: 2         # full-resolution LUT applications at once
+  download_models: true     # ~2.4 MB, pinned commit + SHA-256
+  # models_dir: ~/Library/Application Support/autophoto/models
+  profiles: {}              # e.g. {softer: {strength: 0.5, shadow_protect: 1.0}}
+  safeguards: {}            # e.g. {max_crush_increase: 0.05}; see README for all fields
+  semantic:                 # optional local VLM (Ollama): XMP caption + scene/lighting keywords
+    enabled: false
+    ollama_url: http://127.0.0.1:11434
+    model: inkling-2-mini:26b-a5b-nvfp4   # 20 GB; ~8 s/photo warm on M1 Max (gemma4:latest also works, ~4 s)
+    select_profile: false   # let the VLM pick the look too; measured worse (crushed night scenes)
+    timeout_seconds: 180

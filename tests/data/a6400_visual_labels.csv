@@ -1,0 +1,14 @@
+path,expected,category,note
+_DSC8215.ARW,reject,accidental_blur,nothing in focus anywhere
+_DSC8216.ARW,keep,bokeh,intentionally fully defocused Christmas-tree lights
+_DSC8286.ARW,keep,night_stars,star field at 0.5 s; raw nearly black except stars
+_DSC8287.ARW,keep,night_stars,star field (Orion) at 0.5 s
+_DSC8272.ARW,keep,long_exposure,1 s handheld interior with lamps
+_DSC8265.ARW,keep,portrait_sharp,eyes sharp at 100 %; dim light
+_DSC8180.ARW,keep,portrait_sharp,ISO 6400 portrait
+_DSC8233.ARW,keep,high_iso,ISO 16000 street at night; faces sharp at 100 %
+_DSC8182.ARW,keep,night,decorations at night
+_DSC8263.ARW,keep,eyes_closed_laugh,eyes closed while laughing (arguably intentional)
+_DSC8203.ARW,reject,eyes_closed,mid-blink in a group shot
+_DSC8253.ARW,reject,missed_focus,face soft at 100 % (usable at small sizes)
+_DSC8218.ARW,reject,missed_focus,face soft at 100 % (usable at small sizes)

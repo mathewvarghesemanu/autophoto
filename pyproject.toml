@@ -1,0 +1,49 @@
+[project]
+name = "autophoto"
+version = "0.4.1"
+description = "Unattended local RAW development pipeline and culling with RawTherapee, plus a Mac app"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [
+    { name = "Mathew Varghese", email = "mathewvarghesemanu@gmail.com" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "mediapipe>=1.4.0",
+    "opencv-contrib-python>=5.1.0.95",
+    "pillow>=13.0.0",
+    "pyyaml>=6.0.5",
+    "rawpy>=0.28.0",
+    "watchdog>=7.1.1",
+]
+
+[project.scripts]
+autophoto = "autophoto:main"
+
+[project.optional-dependencies]
+neural = [
+    "torch>=2.16.0",
+]
+
+[build-system]
+requires = ["uv_build>=0.11.15,<0.12.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "numpy>=2.5.5",
+    "pytest>=9.2.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# Tests copy 25 MB RAW files; keep temp dirs only for failed tests.
+tmp_path_retention_policy = "failed"
+
+[tool.ruff]
+line-length = 120
+
+[tool.ruff.lint]
+per-file-ignores = { "tests/test_engine.py" = ["E501"] }
+select = ["E", "F", "W", "I", "B", "UP"]
